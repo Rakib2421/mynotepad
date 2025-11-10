@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>বাংলা নোটপ্যাড - ই-বুক রাইটিং অ্যাপ</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; padding: 0; font-family: 'Noto Sans Bengali', Arial, sans-serif; }
+    #root { width: 100%; height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const BanglaNotepadApp = () => {
+      const [user, setUser] = useState(null);
+      const [categories, setCategories] = useState([]);
+      const [documents, setDocuments] = useState([]);
+      const [currentDoc, setCurrentDoc] = useState(null);
+      const [content, setContent] = useState('');
+      const [title, setTitle] = useState('নতুন ডকুমেন্ট');
+      const [activeTab, setActiveTab] = useState('editor');
+      const [showSidebar, setShowSidebar] = useState(true);
+      const [showCategoryModal, setShowCategoryModal] = useState(false);
+      const [newCategoryName, setNewCategoryName] = useState('');
+      const [selectedCategory, setSelectedCategory] = useState(null);
+      const [expandedCategories, setExpandedCategories] = useState({});
+      const [ebookMode, setEbookMode] = useState(false);
+      const [chapters, setChapters] = useState([]);
+      const [currentChapter, setCurrentChapter] = useState(null);
+      const [aiChat, setAiChat] = useState([]);
+      const [aiInput, setAiInput] = useState('');
+      const [aiLoading, setAiLoading] = useState(false);
+      const [showSettings, setShowSettings] = useState(false);
+      const [customFont, setCustomFont] = useState('Noto Sans Bengali');
+      const [fontSize, setFontSize] = useState(16);
+      const [templates, setTemplates] = useState([]);
+      const [uploadedImages, setUploadedImages] = useState([]);
+
+      useEffect(() => {
+        loadData();
+        initializeTemplates();
+      }, []);
+
+      const initializeTemplates = () => {
+        const defaultTemplates = [
+          {
+            id: 'temp_1',
+            name: 'ই-বুক টেমপ্লেট',
+            content: `বইয়ের নাম: [আপনার বই]\nলেখক: [আপনার নাম]\nপ্রকাশনা: [প্রকাশনার নাম]\n\nভূমিকা:\n[ভূমিকা লিখুন]\n\nঅধ্যায় ১:\n[প্রথম অধ্যায়ের বিষয়বস্তু]`,
+            category: 'ebook'
+          },
+          {
+            id: 'temp_2',
+            name: 'আর্টিকেল টেমপ্লেট',
+            content: `শিরোনাম: [আকর্ষণীয় শিরোনাম]\nউপশিরোনাম: [উপশিরোনাম]\n\nভূমিকা:\n[আর্টিকেলের সংক্ষিপ্ত পরিচিতি]\n\nমূল বিষয়বস্তু:\n১. [প্রথম পয়েন্ট]\n২. [দ্বিতীয় পয়েন্ট]\n৩. [তৃতীয় পয়েন্ট]\n\nউপসংহার:\n[সারসংক্ষেপ ও মতামত]`,
+            category: 'article'
+          }
+        ];
+        setTemplates(defaultTemplates);
+      };
+
+      const loadData = () => {
+        const savedUser = localStorage.getItem('user');
+        const savedCategories = localStorage.getItem('categories');
+        const savedDocuments = localStorage.getItem('documents');
+        
+        if (savedUser) setUser(JSON.parse(savedUser));
+        if (savedCategories) setCategories(JSON.parse(savedCategories));
+        if (savedDocuments) setDocuments(JSON.parse(savedDocuments));
+      };
+
+      const saveData = () => {
+        localStorage.setItem('user', JSON.stringify(user));
+        localStorage.setItem('categories', JSON.stringify(categories));
+        localStorage.setItem('documents', JSON.stringify(documents));
+      };
+
+      useEffect(() => {
+        if (user) saveData();
+      }, [categories, documents, user]);
+
+      const handleGoogleLogin = () => {
+        const mockUser = {
+          id: 'user_' + Date.now(),
+          name: 'ব্যবহারকারী',
+          email: 'user@example.com',
+          avatar: '👤'
+        };
+        setUser(mockUser);
+      };
+
+      const handleLogout = () => {
+        setUser(null);
+        setDocuments([]);
+        setCategories([]);
+        setCurrentDoc(null);
+        localStorage.clear();
+      };
+
+      const addCategory = () => {
+        if (newCategoryName.trim()) {
+          const newCategory = {
+            id: 'cat_' + Date.now(),
+            name: newCategoryName,
+            icon: '📁',
+            created: new Date().toISOString()
+          };
+          setCategories([...categories, newCategory]);
+          setNewCategoryName('');
+          setShowCategoryModal(false);
+        }
+      };
+
+      const toggleCategory = (catId) => {
+        setExpandedCategories(prev => ({
+          ...prev,
+          [catId]: !prev[catId]
+        }));
+      };
+
+      const createNewDocument = (isEbook = false) => {
+        const newDoc = {
+          id: 'doc_' + Date.now(),
+          title: isEbook ? 'নতুন ই-বুক' : 'নতুন ডকুমেন্ট',
+          content: '',
+          categoryId: selectedCategory,
+          isEbook: isEbook,
+          chapters: isEbook ? [{ id: 'ch_1', title: 'অধ্যায় ১', content: '' }] : [],
+          created: new Date().toISOString(),
+          updated: new Date().toISOString()
+        };
+        setDocuments([...documents, newDoc]);
+        setCurrentDoc(newDoc);
+        setTitle(newDoc.title);
+        setContent('');
+        setEbookMode(isEbook);
+        if (isEbook) {
+          setChapters(newDoc.chapters);
+          setCurrentChapter(newDoc.chapters[0]);
+        }
+      };
+
+      const saveCurrentDocument = () => {
+        if (currentDoc) {
+          const updatedDocs = documents.map(doc => {
+            if (doc.id === currentDoc.id) {
+              return {
+                ...doc,
+                title: title,
+                content: ebookMode ? '' : content,
+                chapters: ebookMode ? chapters : doc.chapters,
+                updated: new Date().toISOString()
+              };
+            }
+            return doc;
+          });
+          setDocuments(updatedDocs);
+          alert('✅ সংরক্ষণ সফল হয়েছে!');
+        }
+      };
+
+      const openDocument = (doc) => {
+        setCurrentDoc(doc);
+        setTitle(doc.title);
+        setContent(doc.content || '');
+        setEbookMode(doc.isEbook || false);
+        if (doc.isEbook && doc.chapters) {
+          setChapters(doc.chapters);
+          setCurrentChapter(doc.chapters[0]);
+        }
+      };
+
+      const deleteDocument = (docId) => {
+        if (confirm('আপনি কি নিশ্চিত এই ডকুমেন্টটি মুছে ফেলতে চান?')) {
+          setDocuments(documents.filter(doc => doc.id !== docId));
+          if (currentDoc?.id === docId) {
+            setCurrentDoc(null);
+            setContent('');
+            setTitle('নতুন ডকুমেন্ট');
+          }
+        }
+      };
+
+      const addChapter = () => {
+        const newChapter = {
+          id: 'ch_' + Date.now(),
+          title: `অধ্যায় ${chapters.length + 1}`,
+          content: ''
+        };
+        setChapters([...chapters, newChapter]);
+      };
+
+      const updateChapterContent = (chapterId, newContent) => {
+        setChapters(chapters.map(ch => 
+          ch.id === chapterId ? { ...ch, content: newContent } : ch
+        ));
+        if (currentChapter?.id === chapterId) {
+          setCurrentChapter({ ...currentChapter, content: newContent });
+        }
+      };
+
+      const updateChapterTitle = (chapterId, newTitle) => {
+        setChapters(chapters.map(ch => 
+          ch.id === chapterId ? { ...ch, title: newTitle } : ch
+        ));
+      };
+
+      const exportAsText = () => {
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${title}.txt`;
+        a.click();
+      };
+
+      const exportAsPDF = () => {
+        alert('📕 PDF এক্সপোর্ট করতে Ctrl+P চাপুন এবং "Save as PDF" সিলেক্ট করুন');
+        window.print();
+      };
+
+      const applyTemplate = (template) => {
+        if (ebookMode && currentChapter) {
+          updateChapterContent(currentChapter.id, template.content);
+        } else {
+          setContent(template.content);
+        }
+        setActiveTab('editor');
+      };
+
+      const handleImageUpload = (e) => {
+        const file = e.target.files[0];
+        if (file && file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const imageData = {
+              id: 'img_' + Date.now(),
+              name: file.name,
+              data: event.target.result
+            };
+            setUploadedImages([...uploadedImages, imageData]);
+            const imageRef = `[ছবি: ${file.name}]`;
+            if (ebookMode && currentChapter) {
+              updateChapterContent(currentChapter.id, currentChapter.content + '\n' + imageRef);
+            } else {
+              setContent(content + '\n' + imageRef);
+            }
+          };
+          reader.readAsDataURL(file);
+        }
+      };
+
+      if (!user) {
+        return (
+          <div style={{ minHeight: '100vh', background: 'linear-gradient(to bottom right, #dbeafe, #e0e7ff)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+            <div style={{ background: 'white', borderRadius: '1rem', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)', padding: '2rem', maxWidth: '28rem', width: '100%' }}>
+              <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+                <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>📚</div>
+                <h1 style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#1f2937', marginBottom: '0.5rem' }}>বাংলা নোটপ্যাড</h1>
+                <p style={{ color: '#6b7280' }}>ই-বুক রাইটিং ও কন্টেন্ট ম্যানেজমেন্ট</p>
+              </div>
+              <button
+                onClick={handleGoogleLogin}
+                style={{ width: '100%', background: '#2563eb', color: 'white', fontWeight: '600', padding: '0.75rem 1.5rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+              >
+                <span>🔐</span> Google দিয়ে লগইন করুন
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div style={{ minHeight: '100vh', background: '#f9fafb', display: 'flex' }}>
+          <div style={{ width: showSidebar ? '16rem' : '0', background: 'white', borderRight: '1px solid #e5e7eb', transition: 'all 0.3s', overflow: 'hidden' }}>
+            <div style={{ padding: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span style={{ fontSize: '1.5rem' }}>{user.avatar}</span>
+                  <div>
+                    <p style={{ fontWeight: '600', fontSize: '0.875rem', margin: 0 }}>{user.name}</p>
+                    <p style={{ fontSize: '0.75rem', color: '#6b7280', margin: 0 }}>{user.email}</p>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowCategoryModal(true)}
+                style={{ width: '100%', background: '#2563eb', color: 'white', padding: '0.5rem 1rem', borderRadius: '0.5rem', marginBottom: '1rem', border: 'none', cursor: 'pointer' }}
+              >
+                ➕ নতুন ক্যাটাগরি
+              </button>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <button
+                  onClick={() => createNewDocument(false)}
+                  style={{ width: '100%', background: '#16a34a', color: 'white', padding: '0.5rem 1rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer' }}
+                >
+                  📄 নতুন ডকুমেন্ট
+                </button>
+                <button
+                  onClick={() => createNewDocument(true)}
+                  style={{ width: '100%', background: '#9333ea', color: 'white', padding: '0.5rem 1rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer' }}
+                >
+                  📚 নতুন ই-বুক
+                </button>
+              </div>
+
+              <button
+                onClick={handleLogout}
+                style={{ width: '100%', marginTop: '1.5rem', background: '#ef4444', color: 'white', padding: '0.5rem 1rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer' }}
+              >
+                লগআউট
+              </button>
+            </div>
+          </div>
+
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ background: 'white', borderBottom: '1px solid #e5e7eb', padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <button onClick={() => setShowSidebar(!showSidebar)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.5rem' }}>
+                  {showSidebar ? '✖️' : '☰'}
+                </button>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  style={{ fontSize: '1.25rem', fontWeight: 'bold', border: 'none', outline: 'none' }}
+                  placeholder="ডকুমেন্ট শিরোনাম"
+                />
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  onClick={saveCurrentDocument}
+                  style={{ background: '#2563eb', color: 'white', padding: '0.5rem 1rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer' }}
+                >
+                  💾 সংরক্ষণ
+                </button>
+                <button
+                  onClick={exportAsText}
+                  style={{ background: '#16a34a', color: 'white', padding: '0.5rem 1rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer' }}
+                >
+                  📥 এক্সপোর্ট
+                </button>
+              </div>
+            </div>
+
+            <div style={{ background: 'white', borderBottom: '1px solid #e5e7eb', display: 'flex' }}>
+              <button
+                onClick={() => setActiveTab('editor')}
+                style={{ padding: '0.75rem 1.5rem', border: 'none', background: 'none', cursor: 'pointer', borderBottom: activeTab === 'editor' ? '2px solid #2563eb' : 'none', color: activeTab === 'editor' ? '#2563eb' : '#6b7280' }}
+              >
+                ✍️ এডিটর
+              </button>
+              <button
+                onClick={() => setActiveTab('templates')}
+                style={{ padding: '0.75rem 1.5rem', border: 'none', background: 'none', cursor: 'pointer', borderBottom: activeTab === 'templates' ? '2px solid #2563eb' : 'none', color: activeTab === 'templates' ? '#2563eb' : '#6b7280' }}
+              >
+                📋 টেমপ্লেট
+              </button>
+            </div>
+
+            {activeTab === 'editor' && (
+              <div style={{ flex: 1, padding: '1.5rem', overflow: 'auto' }}>
+                <div style={{ maxWidth: '64rem', margin: '0 auto' }}>
+                  <textarea
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    style={{ width: '100%', minHeight: '600px', padding: '1.5rem', border: '1px solid #d1d5db', borderRadius: '0.5rem', resize: 'none', outline: 'none', fontFamily: customFont, fontSize: fontSize + 'px', lineHeight: '1.8' }}
+                    placeholder="এখানে লেখা শুরু করুন..."
+                  />
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'templates' && (
+              <div style={{ flex: 1, padding: '1.5rem', overflow: 'auto' }}>
+                <div style={{ maxWidth: '64rem', margin: '0 auto' }}>
+                  <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1.5rem' }}>টেমপ্লেট সমূহ</h2>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem' }}>
+                    {templates.map(template => (
+                      <div key={template.id} style={{ background: 'white', padding: '1.5rem', borderRadius: '0.5rem', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
+                        <h3 style={{ fontSize: '1.125rem', fontWeight: '600', marginBottom: '0.5rem' }}>{template.name}</h3>
+                        <p style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '1rem' }}>{template.content.substring(0, 100)}...</p>
+                        <button
+                          onClick={() => applyTemplate(template)}
+                          style={{ background: '#2563eb', color: 'white', padding: '0.5rem 1rem', borderRadius: '0.5rem', width: '100%', border: 'none', cursor: 'pointer' }}
+                        >
+                          ব্যবহার করুন
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {showCategoryModal && (
+            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+              <div style={{ background: 'white', borderRadius: '0.5rem', padding: '1.5rem', width: '24rem' }}>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem' }}>নতুন ক্যাটাগরি যোগ করুন</h2>
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  style={{ width: '100%', padding: '0.5rem 1rem', border: '1px solid #d1d5db', borderRadius: '0.5rem', marginBottom: '1rem' }}
+                  placeholder="ক্যাটাগরি নাম"
+                />
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button
+                    onClick={addCategory}
+                    style={{ flex: 1, background: '#2563eb', color: 'white', padding: '0.5rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer' }}
+                  >
+                    যোগ করুন
+                  </button>
+                  <button
+                    onClick={() => setShowCategoryModal(false)}
+                    style={{ flex: 1, background: '#d1d5db', color: '#374151', padding: '0.5rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer' }}
+                  >
+                    বাতিল
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    ReactDOM.render(<BanglaNotepadApp />, document.getElementById('root'));
+  </script>
+</body>
+</html>
